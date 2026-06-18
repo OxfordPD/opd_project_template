@@ -63,14 +63,22 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.OPD_ORG_ACTIONS_TOKEN }}
       run: |
-        git clone "https://${{ secrets.OPD_ORG_ACTIONS_TOKEN }}@github.com/OxfordPD/${{ github.event.inputs.repository_name }}.git"
+        # Clone into a fixed-name dir so the project slug can never collide
+        # with the repo name as a substring when we filter the dir listing.
+        git clone "https://${{ secrets.OPD_ORG_ACTIONS_TOKEN }}@github.com/OxfordPD/${{ github.event.inputs.repository_name }}.git" target-repo
 
-        PROJECT_DIR=$(ls -d */ | grep -v "${{ github.event.inputs.repository_name }}/" | head -1 | tr -d '/')
+        # Find the generated project directory dynamically (exact-line match).
+        PROJECT_DIR=$(ls -d */ | grep -vx "target-repo/" | head -1 | tr -d '/')
         echo "=== Found project dir: $PROJECT_DIR ==="
 
-        cp -r "$PROJECT_DIR/." "${{ github.event.inputs.repository_name }}/"
+        if [ -z "$PROJECT_DIR" ] || [ ! -d "$PROJECT_DIR" ]; then
+          echo "ERROR: could not resolve the generated project directory; aborting before cp." >&2
+          exit 1
+        fi
 
-        cd "${{ github.event.inputs.repository_name }}"
+        cp -r "$PROJECT_DIR/." "target-repo/"
+
+        cd target-repo
         git config user.name "${{ github.event.inputs.author_name }}"
         git config user.email "${{ github.event.inputs.author_email }}"
         git add .
