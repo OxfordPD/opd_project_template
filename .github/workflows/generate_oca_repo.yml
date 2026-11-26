@@ -23,31 +23,35 @@ on:
         required: true
         type: string
         default: 'odin-control adapter'
-      python_requires:
-        description: 'Minimum Version of Python to be supported'
-        required: true
-        type: string
-        default: '3.10'
 
 jobs:
   create-project:
     runs-on: ubuntu-latest
     steps:
-    - name: Generate project from Github stored template
-      uses: andrewthetechie/gha-cookiecutter@main
-      with:
-        template: gh:stfc-aeg/odin-control-adapter-template
-        outputDir: .
-        cookiecutterValues: |
-          {
-            "project_name": "${{ github.event.inputs.project_name }}",
-            "author_name": "${{ github.event.inputs.author_name }}",
-            "author_email": "${{ github.event.inputs.author_email }}",
-            "description": "${{ github.event.inputs.description }}",
-            "python_requires": ">=${{ github.event.inputs.python_requires }}",
-            "github_org": "OxfordPD",
-            "github_url": "https://github.com/OxfordPD/${{ github.event.inputs.repository_name }}"
-          }
+    # Upstream moved from cookiecutter to Copier (odin-control 2.0) on 12 Oct 2026.
+    # Pinned to a commit so upstream changes can't silently break this workflow;
+    # bump UPSTREAM_REF deliberately after checking the template's copier.yml.
+    - name: Generate project from STFC odin-control adapter template
+      env:
+        UPSTREAM_TEMPLATE: https://github.com/stfc-aeg/odin-control-adapter-template.git
+        UPSTREAM_REF: 65a75fcb7b351e9377687b59c7acc09cd69849b9
+        PROJECT_NAME: ${{ github.event.inputs.project_name }}
+        REPO_NAME: ${{ github.event.inputs.repository_name }}
+        AUTHOR_NAME: ${{ github.event.inputs.author_name }}
+        AUTHOR_EMAIL: ${{ github.event.inputs.author_email }}
+        DESCRIPTION: ${{ github.event.inputs.description }}
+      run: |
+        pipx run copier copy \
+          --defaults \
+          --vcs-ref "$UPSTREAM_REF" \
+          --data "project_name=$PROJECT_NAME" \
+          --data "package_name=${REPO_NAME,,}" \
+          --data "author_name=$AUTHOR_NAME" \
+          --data "author_email=$AUTHOR_EMAIL" \
+          --data "description=$DESCRIPTION" \
+          --data "github_org=OxfordPD" \
+          --data "github_url=https://github.com/OxfordPD/$REPO_NAME" \
+          "$UPSTREAM_TEMPLATE" generated
 
     - name: Create GitHub repository
       env:
